@@ -10,7 +10,7 @@ Download the repository and double-click `Week Note.exe`. Python does not need t
 
 WebView2 is already present on current Windows 10 and Windows 11. The window opens on this week, Monday through Sunday.
 
-Week Note uses a single window. Launching it again brings that window forward, or expands it if it has been shrunk to the floating icon.
+Week Note uses a single window. Launching it again brings that window forward, or fades it back in if it is minimized to the floating icon.
 
 ## Change the app
 
@@ -51,7 +51,7 @@ Hover the right side of a task or a deadline for the trash icon. Confirm deletes
 
 ## Buttons
 
-- **Minimize**, the dash at the top left. Shrinks the window into the floating note. Click that note to open the window again. Drag the note to move it.
+- **Minimize**, the dash at the top left. Fades out the window and leaves a floating note. Click the floating note to fade the window back in. Drag the floating note to move it.
 - **Previous week**, the left arrow. Opens the week before this one.
 - **Next week**, the right arrow. Opens the following week, including weeks still ahead.
 - **Settings**, the gear at the top right.
@@ -82,7 +82,7 @@ Hover the right side of a task or a deadline for the trash icon. Confirm deletes
 
 当前的 Windows 10 和 Windows 11 已经带有 WebView2。窗口打开后显示本周，从周一到周日。
 
-Week Note 只打开一个窗口。再次启动时，已有窗口会回到前台。如果窗口已缩成悬浮图标，就会重新展开。
+Week Note 只打开一个窗口。再次启动时，已有窗口会回到前台。如果窗口已最小化为悬浮图标，就会淡入。
 
 ### 重新构建
 
@@ -123,7 +123,7 @@ python -m venv .venv
 
 ### 按钮
 
-- **最小化**，左上角的横线。窗口会缩小成悬浮的笔记图标。点击那个图标可以重新打开窗口。拖动图标可以移动它。
+- **最小化**，左上角的横线。窗口会淡出，留下悬浮的笔记图标。点击图标，窗口会淡入。拖动图标可以移动它。
 - **上一周**，左箭头。打开这一周之前的一周。
 - **下一周**，右箭头。打开后面的一周，也包括还没到的周。
 - **设置**，右上角的齿轮。

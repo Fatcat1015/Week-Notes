@@ -871,29 +871,6 @@ def _ease(progress):
     return progress * progress * (3.0 - 2.0 * progress)
 
 
-def _raise_window(form, user32, kernel32):
-    from System.Windows.Forms import FormWindowState
-
-    if form.WindowState == FormWindowState.Minimized:
-        form.WindowState = FormWindowState.Normal
-    if not form.Visible:
-        form.Show()
-    handle = ctypes.c_void_p(_hwnd(form))
-    user32.ShowWindow(handle, 9)
-    foreground = user32.GetForegroundWindow()
-    foreground_thread = user32.GetWindowThreadProcessId(foreground, None) if foreground else 0
-    this_thread = kernel32.GetCurrentThreadId()
-    attached = False
-    if foreground_thread and foreground_thread != this_thread:
-        attached = bool(user32.AttachThreadInput(foreground_thread, this_thread, True))
-    try:
-        user32.BringWindowToTop(handle)
-        user32.SetForegroundWindow(handle)
-    finally:
-        if attached:
-            user32.AttachThreadInput(foreground_thread, this_thread, False)
-
-
 class NoteAnchor:
     """A 50px note icon that stays above other windows while Week Note is not in front."""
 
@@ -916,12 +893,7 @@ class NoteAnchor:
         self._press_at = None
         self._moved = False
         self._motion = None
-        self._home = None
         self.animating = False
-        self._fitting = False
-        self._saved_border = None
-        self._saved_min = None
-        self._saved_max = None
 
     def start(self):
         if self.closed or not ICON_PNG.is_file():
@@ -1108,64 +1080,6 @@ class NoteAnchor:
             return
         self.expand_animated()
 
-    def _icon_rect(self):
-        self._ensure_position()
-        point = self.form.Location
-        return (int(point.X), int(point.Y), ANCHOR_SIZE, ANCHOR_SIZE)
-
-    def _remember_note(self, note):
-        from System.Windows.Forms import FormWindowState
-
-        bounds = note.Bounds
-        maximized = note.WindowState == FormWindowState.Maximized
-        if maximized:
-            restored = note.RestoreBounds
-            self._home = (
-                int(restored.X),
-                int(restored.Y),
-                int(restored.Width),
-                int(restored.Height),
-                True,
-            )
-        else:
-            self._home = (
-                int(bounds.X),
-                int(bounds.Y),
-                int(bounds.Width),
-                int(bounds.Height),
-                False,
-            )
-        return (int(bounds.X), int(bounds.Y), int(bounds.Width), int(bounds.Height))
-
-    def _prepare_note(self, note):
-        from System.Drawing import Size
-        from System.Windows.Forms import FormBorderStyle
-
-        if self._saved_border is None:
-            self._saved_border = note.FormBorderStyle
-            self._saved_min = note.MinimumSize
-            self._saved_max = note.MaximumSize
-        note.FormBorderStyle = getattr(FormBorderStyle, "None")
-        note.MinimumSize = Size(1, 1)
-        note.MaximumSize = Size(0, 0)
-
-    def _restore_note_chrome(self, note):
-        from System.Drawing import Size
-
-        if self._saved_max is not None:
-            note.MaximumSize = self._saved_max
-        else:
-            note.MaximumSize = Size(0, 0)
-        if self._saved_min is not None:
-            note.MinimumSize = self._saved_min
-        else:
-            note.MinimumSize = Size(MIN_WIDTH, MIN_HEIGHT)
-        if self._saved_border is not None:
-            note.FormBorderStyle = self._saved_border
-        self._saved_border = None
-        self._saved_min = None
-        self._saved_max = None
-
     def _stop_motion(self):
         timer = self._motion
         self._motion = None
@@ -1173,38 +1087,6 @@ class NoteAnchor:
             return
         timer.Stop()
         timer.Dispose()
-
-    def _place_note(self, note, rect):
-        """Update position and size together without changing focus or stacking."""
-        if self._user32 is None:
-            from System.Drawing import Rectangle
-
-            note.Bounds = Rectangle(int(rect[0]), int(rect[1]), int(rect[2]), int(rect[3]))
-            return
-        self._user32.SetWindowPos(
-            ctypes.c_void_p(_hwnd(note)),
-            None,
-            int(rect[0]),
-            int(rect[1]),
-            max(1, int(rect[2])),
-            max(1, int(rect[3])),
-            0x0004 | 0x0010 | 0x0400,  # SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOSENDCHANGING
-        )
-
-    def _drop_topmost(self, note):
-        note.TopMost = False
-        if self._user32 is None:
-            return
-        # HWND_NOTOPMOST. SetWindowPos during the grow sets the topmost bit directly.
-        self._user32.SetWindowPos(
-            ctypes.c_void_p(_hwnd(note)),
-            ctypes.c_void_p(-2),
-            0,
-            0,
-            0,
-            0,
-            0x0001 | 0x0002 | 0x0010,
-        )
 
     def _focus_note(self, note):
         if self._user32 is None or self._kernel32 is None:
@@ -1226,28 +1108,19 @@ class NoteAnchor:
             if attached:
                 user32.AttachThreadInput(foreground_thread, this_thread, False)
 
-    def _animate(self, note, start, end, done):
+    def _fade(self, note, target, done):
         from System.Windows.Forms import Timer
 
         self._stop_motion()
         self.animating = True
+        start = note.Opacity
         started = perf_counter()
-        previous = start
         timer = Timer()
         timer.Interval = 15
 
         def tick(sender, args):
-            nonlocal previous
-            if self.closed:
-                self._stop_motion()
-                self.animating = False
-                return
             progress = min(1.0, (perf_counter() - started) * 1000 / MOTION_MS)
-            eased = _ease(progress)
-            rect = tuple(round(a + (b - a) * eased) for a, b in zip(start, end))
-            if rect != previous:
-                self._place_note(note, rect)
-                previous = rect
+            note.Opacity = start + (target - start) * _ease(progress)
             if progress < 1:
                 return
             self._stop_motion()
@@ -1269,37 +1142,22 @@ class NoteAnchor:
 
             note.BeginInvoke(Action(self.collapse_animated))
             return
-        from System.Drawing import Rectangle
         from System.Windows.Forms import FormWindowState
 
-        self._fitting = True
-        try:
-            if note.WindowState == FormWindowState.Minimized:
-                note.WindowState = FormWindowState.Normal
-        finally:
-            self._fitting = False
-        if not note.Visible:
-            self.held = True
+        self.held = True
+        if note.WindowState == FormWindowState.Minimized or not note.Visible:
+            note.Hide()
             self.reveal()
             return
-        self.held = True
-        start = self._remember_note(note)
-        end = self._icon_rect()
         if self.form.Visible:
             self.form.Hide()
-        self._prepare_note(note)
-        note.Bounds = Rectangle(*start)
 
         def done():
             note.Hide()
-            self._drop_topmost(note)
-            self._restore_note_chrome(note)
-            if self._home is not None:
-                x, y, width, height, _maximized = self._home
-                note.Bounds = Rectangle(x, y, width, height)
+            note.Opacity = 1.0
             self.reveal()
 
-        self._animate(note, start, end, done)
+        self._fade(note, 0.0, done)
 
     def expand_animated(self):
         note = self.window.native
@@ -1310,45 +1168,26 @@ class NoteAnchor:
 
             note.BeginInvoke(Action(self.expand_animated))
             return
-        from System.Drawing import Rectangle
         from System.Windows.Forms import FormWindowState
 
-        self.bringing = True
         self.held = False
-        start = self._icon_rect()
-        if self._home is not None:
-            end = self._home[:4]
-            maximized = self._home[4]
-        else:
-            bounds = note.Bounds
-            end = (int(bounds.X), int(bounds.Y), int(bounds.Width), int(bounds.Height))
-            maximized = False
-        if self.form.Visible:
+        if note.Visible and note.WindowState != FormWindowState.Minimized:
             self.form.Hide()
-        self._prepare_note(note)
+            self._focus_note(note)
+            return
+
+        self.bringing = True
+        note.Opacity = 0.0
         if note.WindowState == FormWindowState.Minimized:
-            self._fitting = True
-            try:
-                note.WindowState = FormWindowState.Normal
-            finally:
-                self._fitting = False
-        note.TopMost = True
-        note.Bounds = Rectangle(*start)
-        if not note.Visible:
-            note.Show()
-        self._place_note(note, start)
+            note.WindowState = FormWindowState.Normal
+        note.Show()
+        self.form.Hide()
         self._focus_note(note)
 
         def done():
-            self._restore_note_chrome(note)
-            note.Bounds = Rectangle(*end)
-            self._drop_topmost(note)
-            _raise_window(note, self._user32, self._kernel32)
-            if maximized:
-                note.WindowState = FormWindowState.Maximized
             self.bringing = False
 
-        self._animate(note, start, end, done)
+        self._fade(note, 1.0, done)
 
     def _ensure_position(self):
         from System.Drawing import Point
@@ -1402,17 +1241,12 @@ class NoteAnchor:
 
     def _on_note_resize(self, sender, args):
         note = self.window.native
-        if self._fitting or self.animating or self.closed or note is None or note.Disposing:
+        if self.animating or self.closed or note is None or note.Disposing:
             return
         from System.Windows.Forms import FormWindowState
 
         if note.WindowState != FormWindowState.Minimized:
             return
-        self._fitting = True
-        try:
-            note.WindowState = FormWindowState.Normal
-        finally:
-            self._fitting = False
         self.collapse_animated()
 
 
