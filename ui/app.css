@@ -420,6 +420,10 @@ main::-webkit-scrollbar-button {
   pointer-events: none;
 }
 
+[data-list="day"] > .task:not(:last-child) .editor:empty::before {
+  content: none;
+}
+
 .task + .task {
   margin-top: 4px;
 }
@@ -497,6 +501,45 @@ body.is-task-drag {
 .task-line .editor {
   flex: 1;
   min-width: 0;
+}
+
+.task-priority {
+  align-self: flex-start;
+  flex: 0 0 0.8em;
+  font-weight: 700;
+  text-align: center;
+  user-select: none;
+}
+
+.task[data-priority="high"] .task-priority { color: #bf302b; }
+.task[data-priority="medium"] .task-priority { color: #946500; }
+.task[data-priority="low"] .task-priority { color: #2468ad; }
+
+.task-priority-menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 3px 10px #2b292626;
+}
+
+.task-priority-menu button {
+  display: block;
+  width: 100%;
+  padding: 5px 9px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.task-priority-menu button:hover,
+.task-priority-menu button[aria-pressed="true"] {
+  background: var(--press);
 }
 
 .task-time,

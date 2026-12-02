@@ -6,6 +6,7 @@ import os
 import subprocess
 import sys
 import threading
+from time import perf_counter
 from pathlib import Path
 
 import webview
@@ -191,7 +192,7 @@ class Api:
                 outcome.update({"ok": False, "error": "failed"})
                 return
             self._broken = False
-            outcome.update({"ok": True, "weeks": payload["weeks"], "reminder": payload["reminder"], "reminderOpen": payload["reminderOpen"]})
+            outcome.update(ok=True, **payload)
 
         self._on_ui(go)
         return outcome
@@ -210,19 +211,11 @@ class Api:
             return {"ok": False, "error": "unreadable"}
         if not isinstance(note, dict) or not isinstance(note.get("weeks"), dict):
             return {"ok": False, "error": "invalid"}
-        reminder = note.get("reminder", "")
-        if not isinstance(reminder, str):
+        data = note_payload(note)
+        if data is None:
             return {"ok": False, "error": "invalid"}
         try:
-            payload = json.dumps(
-                {
-                    "weeks": note["weeks"],
-                    "reminder": reminder,
-                    "reminderOpen": note.get("reminderOpen") is True,
-                },
-                ensure_ascii=False,
-                indent=2,
-            )
+            payload = json.dumps(data, ensure_ascii=False, indent=2)
         except (TypeError, ValueError):
             return {"ok": False, "error": "invalid"}
         self._path.parent.mkdir(parents=True, exist_ok=True)
@@ -306,7 +299,7 @@ def settings_path():
 
 
 def empty_note():
-    return {"weeks": {}, "reminder": "", "reminderOpen": False}
+    return {"weeks": {}, "deadlines": [], "reminder": "", "reminderOpen": False}
 
 
 def note_payload(data):
@@ -318,11 +311,16 @@ def note_payload(data):
     reminder = data.get("reminder", "")
     if not isinstance(reminder, str):
         return None
-    return {
+    payload = {
         "weeks": weeks,
         "reminder": reminder,
         "reminderOpen": data.get("reminderOpen") is True,
     }
+    if "deadlines" in data:
+        if not isinstance(data["deadlines"], list):
+            return None
+        payload["deadlines"] = data["deadlines"]
+    return payload
 
 
 def note_from_file(path):
@@ -1177,7 +1175,7 @@ class NoteAnchor:
         timer.Dispose()
 
     def _place_note(self, note, rect):
-        """Keep the growing window on top. The icon click does not activate the process."""
+        """Update position and size together without changing focus or stacking."""
         if self._user32 is None:
             from System.Drawing import Rectangle
 
@@ -1185,12 +1183,12 @@ class NoteAnchor:
             return
         self._user32.SetWindowPos(
             ctypes.c_void_p(_hwnd(note)),
-            ctypes.c_void_p(-1),
+            None,
             int(rect[0]),
             int(rect[1]),
             max(1, int(rect[2])),
             max(1, int(rect[3])),
-            0x0040,
+            0x0004 | 0x0010 | 0x0400,  # SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOSENDCHANGING
         )
 
     def _drop_topmost(self, note):
@@ -1229,41 +1227,27 @@ class NoteAnchor:
                 user32.AttachThreadInput(foreground_thread, this_thread, False)
 
     def _animate(self, note, start, end, done):
-        from System.Drawing import Rectangle, Size
         from System.Windows.Forms import Timer
 
         self._stop_motion()
         self.animating = True
-        steps = 14
-        state = {"i": 0}
+        started = perf_counter()
+        previous = start
         timer = Timer()
-        timer.Interval = max(1, MOTION_MS // steps)
+        timer.Interval = 15
 
         def tick(sender, args):
+            nonlocal previous
             if self.closed:
                 self._stop_motion()
                 self.animating = False
                 return
-            state["i"] += 1
-            progress = min(1.0, state["i"] / steps)
+            progress = min(1.0, (perf_counter() - started) * 1000 / MOTION_MS)
             eased = _ease(progress)
-            x = int(round(start[0] + (end[0] - start[0]) * eased))
-            y = int(round(start[1] + (end[1] - start[1]) * eased))
-            width = max(1, int(round(start[2] + (end[2] - start[2]) * eased)))
-            height = max(1, int(round(start[3] + (end[3] - start[3]) * eased)))
-            try:
-                note.MaximumSize = Size(0, 0)
-                note.MinimumSize = Size(1, 1)
-                note.MinimumSize = Size(width, height)
-                note.MaximumSize = Size(width, height)
-                note.Bounds = Rectangle(x, y, width, height)
-            except Exception:
-                pass
-            if self.bringing:
-                try:
-                    self._place_note(note, (x, y, width, height))
-                except Exception:
-                    pass
+            rect = tuple(round(a + (b - a) * eased) for a, b in zip(start, end))
+            if rect != previous:
+                self._place_note(note, rect)
+                previous = rect
             if progress < 1:
                 return
             self._stop_motion()
@@ -1354,24 +1338,14 @@ class NoteAnchor:
             note.Show()
         self._place_note(note, start)
         self._focus_note(note)
-        self._place_note(note, start)
 
         def done():
-            from System.Drawing import Size
-
-            note.MaximumSize = Size(0, 0)
-            note.MinimumSize = Size(1, 1)
-            note.Bounds = Rectangle(*end)
             self._restore_note_chrome(note)
             note.Bounds = Rectangle(*end)
-            self._place_note(note, end)
             self._drop_topmost(note)
-            note.Bounds = Rectangle(*end)
             _raise_window(note, self._user32, self._kernel32)
             if maximized:
                 note.WindowState = FormWindowState.Maximized
-            else:
-                note.Bounds = Rectangle(*end)
             self.bringing = False
 
         self._animate(note, start, end, done)
@@ -1442,7 +1416,9 @@ class NoteAnchor:
         self.collapse_animated()
 
 
-def main():
+def run_note(activation_event):
+    import _winapi
+
     os.chdir(ROOT)
     try:
         import ctypes
@@ -1469,6 +1445,19 @@ def main():
 
     anchor = NoteAnchor(window)
     api.attach(window, anchor)
+    activation_timer = None
+
+    def activate_on_launch(sender, args):
+        if anchor.animating:
+            return
+        if _winapi.WaitForSingleObject(activation_event, 0) != _winapi.WAIT_OBJECT_0:
+            return
+        note = window.native
+        if not note.Visible and anchor.form is not None:
+            anchor.expand_animated()
+        else:
+            note.Show()
+            anchor._focus_note(note)
 
     def before_show():
         try:
@@ -1480,7 +1469,17 @@ def main():
         note = window.native
 
         def launch():
+            nonlocal activation_timer
+            if activation_timer is not None:
+                return
+            from System.Windows.Forms import Timer
+
             anchor.start()
+            activation_timer = Timer()
+            activation_timer.Interval = 150
+            activation_timer.Tick += activate_on_launch
+            activation_timer.Start()
+            activate_on_launch(None, None)
 
         if note.InvokeRequired:
             from System import Action
@@ -1490,6 +1489,9 @@ def main():
             launch()
 
     def closing():
+        if activation_timer is not None:
+            activation_timer.Stop()
+            activation_timer.Dispose()
         anchor.stop()
         try:
             remember_window(window)
@@ -1500,6 +1502,27 @@ def main():
     window.events.shown += shown
     window.events.closing += closing
     webview.start(icon=str(ICON) if ICON.is_file() else None)
+
+
+def main():
+    import _winapi
+
+    name = r"Local\Fatcat1015.WeekNote"
+    event = _winapi.CreateEventW(0, False, False, name + ".Activate")
+    try:
+        mutex = _winapi.CreateMutexW(0, False, name + ".Instance")
+        try:
+            if _winapi.WaitForSingleObject(mutex, 0) == _winapi.WAIT_TIMEOUT:
+                _winapi.SetEvent(event)
+                return
+            try:
+                run_note(event)
+            finally:
+                _winapi.ReleaseMutex(mutex)
+        finally:
+            _winapi.CloseHandle(mutex)
+    finally:
+        _winapi.CloseHandle(event)
 
 
 if __name__ == "__main__":

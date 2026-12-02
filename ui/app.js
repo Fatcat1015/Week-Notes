@@ -9,6 +9,7 @@ const TEXT = {
     reminders: "Reminders", reminderPlaceholder: "A note for every week",
     deadlines: "Deadlines", deadlinePlaceholder: "Date and what is due", deadline: "Deadline",
     addTask: "Add a task", today: "Today", task: "Task",
+    priority: "Priority", priorityDefault: "Default", high: "High importance", medium: "Medium", low: "Low",
     dragDeadline: "Drag deadline", dragTask: "Drag task",
     completeTask: "Complete task", skipTask: "Skip task", done: "Done", skip: "Skip",
     whySkipped: "Why this was skipped", hour: "h", hours: "Hours",
@@ -38,6 +39,7 @@ const TEXT = {
     reminders: "提醒", reminderPlaceholder: "每周都在的备注",
     deadlines: "截止日期", deadlinePlaceholder: "日期和事项", deadline: "截止日期",
     addTask: "添加任务", today: "今天", task: "任务",
+    priority: "优先级", priorityDefault: "默认", high: "高", medium: "中", low: "低",
     dragDeadline: "拖动截止日期", dragTask: "拖动任务",
     completeTask: "完成任务", skipTask: "跳过任务", done: "完成", skip: "跳过",
     whySkipped: "跳过的原因", hour: "时", hours: "小时",
@@ -124,7 +126,7 @@ function taskLabel(index) {
   return lang === "zh" ? `${name}任务` : `${name} task`;
 }
 
-let store = { weeks: {}, reminder: "", reminderOpen: false };
+let store = { weeks: {}, deadlines: [], reminder: "", reminderOpen: false };
 let viewMonday = startOfWeek(new Date());
 let mounted = false;
 let starting = false;
@@ -266,6 +268,10 @@ function htmlToTasks(html, why) {
   return tasks;
 }
 
+function normalizePriority(value) {
+  return value === "high" || value === "medium" || value === "low" ? value : "";
+}
+
 function normalizeTask(task) {
   if (!task || typeof task !== "object") return null;
   const state = task.state === "done" || task.state === "skipped" ? task.state : "open";
@@ -273,7 +279,7 @@ function normalizeTask(task) {
   const why = typeof task.why === "string" ? task.why : "";
   const hours = durationValue(task.hours, 999);
   if (!textOf(html).trim() && !why.trim() && state === "open") return null;
-  return { html, state, why, hours };
+  return { html, state, why, hours, priority: normalizePriority(task.priority) };
 }
 
 function asTasks(value, legacyWhy) {
@@ -285,9 +291,8 @@ function asTasks(value, legacyWhy) {
 }
 
 function ensureWeek(id, monday) {
-  if (!store.weeks[id]) store.weeks[id] = { deadlines: [], days: {} };
+  if (!store.weeks[id]) store.weeks[id] = { days: {} };
   const week = store.weeks[id];
-  week.deadlines = asTasks(week.deadlines, "");
   if (!week.days || typeof week.days !== "object" || Array.isArray(week.days)) week.days = {};
   for (let index = 0; index < 7; index += 1) {
     const dayId = iso(addDays(monday, index));
@@ -295,6 +300,19 @@ function ensureWeek(id, monday) {
     week.days[dayId] = { tasks: asTasks(current, "") };
   }
   return week;
+}
+
+function loadStore(source) {
+  const weeks = source.weeks || {};
+  const deadlines = Array.isArray(source.deadlines)
+    ? asTasks(source.deadlines, "")
+    : Object.keys(weeks).sort().flatMap((id) => asTasks(weeks[id]?.deadlines, ""));
+  return {
+    weeks,
+    deadlines,
+    reminder: typeof source.reminder === "string" ? source.reminder : "",
+    reminderOpen: source.reminderOpen === true,
+  };
 }
 
 function readEditor(editor) {
@@ -641,6 +659,13 @@ function syncTaskChrome(row) {
   if (grip) grip.hidden = hidden;
 }
 
+function setTaskPriority(row, priority) {
+  row.dataset.priority = priority;
+  const mark = row.querySelector(".task-priority");
+  mark.hidden = !priority;
+  mark.setAttribute("aria-label", priority ? `${t("priority")} — ${t(priority)}` : "");
+}
+
 function createTaskRow(task, placeholder, label, kind) {
   const state = task.state || "open";
   const row = document.createElement("div");
@@ -660,6 +685,11 @@ function createTaskRow(task, placeholder, label, kind) {
   const deadline = kind === "deadline";
   grip.setAttribute("aria-label", deadline ? t("dragDeadline") : t("dragTask"));
   grip.append(gripIcon());
+
+  const mark = document.createElement("span");
+  mark.className = "task-priority";
+  mark.setAttribute("role", "img");
+  mark.textContent = "!";
 
   const editor = document.createElement("div");
   editor.className = "editor";
@@ -688,10 +718,11 @@ function createTaskRow(task, placeholder, label, kind) {
   const tail = document.createElement("div");
   tail.className = "task-tail";
   tail.append(time, actions);
-  line.append(grip, editor, tail, edge);
+  line.append(grip, mark, editor, tail, edge);
   row.append(line);
   if (state === "skipped") row.append(createWhyInput(task.why));
   syncTaskChrome(row);
+  setTaskPriority(row, normalizePriority(task.priority));
   return row;
 }
 
@@ -736,14 +767,34 @@ function renderReminder() {
   return section;
 }
 
+let todayRefreshTimer;
+
+function refreshToday() {
+  const now = new Date();
+  const today = iso(now);
+  whenEl.textContent = weekPlace(viewMonday);
+
+  for (const list of note.querySelectorAll('[data-list="day"]')) {
+    const section = list.parentElement;
+    const heading = section.querySelector("h2");
+    const isToday = list.dataset.day === today;
+    section.classList.toggle("is-today", isToday);
+    if (isToday) heading.dataset.today = t("today");
+    else delete heading.dataset.today;
+  }
+
+  const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  clearTimeout(todayRefreshTimer);
+  todayRefreshTimer = setTimeout(refreshToday, midnight - now);
+}
+
 function render() {
+  priorityMenu.hidePopover();
   const monday = viewMonday;
   const id = weekId(monday);
   const week = ensureWeek(id, monday);
-  const today = iso(new Date());
 
   rangeEl.textContent = formatRange(monday);
-  whenEl.textContent = weekPlace(monday);
   nextBtn.disabled = false;
 
   note.replaceChildren();
@@ -755,7 +806,7 @@ function render() {
   deadlinesHeading.textContent = t("deadlines");
   const deadlineList = document.createElement("div");
   deadlineList.dataset.list = "deadlines";
-  fillList(deadlineList, week.deadlines, t("deadlinePlaceholder"), t("deadline"), "deadline");
+  fillList(deadlineList, store.deadlines, t("deadlinePlaceholder"), t("deadline"), "deadline");
   deadlines.append(deadlinesHeading, deadlineList);
   note.append(deadlines);
 
@@ -763,10 +814,9 @@ function render() {
     const date = addDays(monday, index);
     const dayId = iso(date);
     const section = document.createElement("section");
-    section.className = dayId === today ? "block day is-today" : "block day";
+    section.className = "block day";
     const heading = document.createElement("h2");
     heading.textContent = `${weekdayName(index)} ${date.getDate()}`;
-    if (dayId === today) heading.dataset.today = t("today");
     const list = document.createElement("div");
     list.dataset.list = "day";
     list.dataset.day = dayId;
@@ -774,6 +824,7 @@ function render() {
     section.append(heading, list);
     note.append(section);
   }
+  refreshToday();
 }
 
 function readTask(row) {
@@ -784,6 +835,7 @@ function readTask(row) {
     html: readEditor(row.querySelector(".editor")),
     state,
     why,
+    priority: normalizePriority(row.dataset.priority),
     hours: durationValue(row.querySelector(".task-hours") && row.querySelector(".task-hours").value, 999),
   };
 }
@@ -806,7 +858,7 @@ function capture() {
   const monday = viewMonday;
   const week = ensureWeek(weekId(monday), monday);
   const deadlines = note.querySelector('[data-list="deadlines"]');
-  if (deadlines) week.deadlines = readList(deadlines);
+  if (deadlines) store.deadlines = readList(deadlines);
   note.querySelectorAll('[data-list="day"]').forEach((list) => {
     week.days[list.dataset.day] = { tasks: readList(list) };
   });
@@ -819,16 +871,16 @@ function capture() {
 function prune(source) {
   const weeks = {};
   Object.entries(source.weeks).forEach(([id, week]) => {
-    const deadlines = asTasks(week.deadlines, "").filter(taskHasContent);
     const days = {};
     Object.entries(week.days || {}).forEach(([dayId, day]) => {
       const tasks = asTasks(day, "").filter(taskHasContent);
       if (tasks.length) days[dayId] = { tasks };
     });
-    if (deadlines.length || Object.keys(days).length) weeks[id] = { deadlines, days };
+    if (Object.keys(days).length) weeks[id] = { days };
   });
   const reminder = typeof source.reminder === "string" ? source.reminder : "";
-  return { weeks, reminder, reminderOpen: source.reminderOpen === true };
+  const deadlines = asTasks(source.deadlines, "").filter(taskHasContent);
+  return { weeks, deadlines, reminder, reminderOpen: source.reminderOpen === true };
 }
 
 function scheduleSave() {
@@ -939,7 +991,7 @@ function deleteTask(row) {
 function undoDelete() {
   const item = undoStack.pop();
   if (!item) return;
-  if (iso(viewMonday) !== item.weekId) showWeek(new Date(item.mondayTime));
+  if (item.list !== "deadlines" && iso(viewMonday) !== item.weekId) showWeek(new Date(item.mondayTime));
   const list = item.list === "deadlines"
     ? note.querySelector('[data-list="deadlines"]')
     : note.querySelector(`[data-list="day"][data-day="${item.dayId}"]`);
@@ -1011,6 +1063,14 @@ function ensureTrailingBlank(list) {
       labelOf(list),
       list.dataset.list === "deadlines" ? "deadline" : "task",
     ));
+  }
+}
+
+function syncEditedTask(row) {
+  syncTaskChrome(row);
+  const list = listOf(row);
+  if (list.dataset.list === "day" && row === list.lastElementChild) {
+    ensureTrailingBlank(list);
   }
 }
 
@@ -1199,11 +1259,10 @@ settingsImport.addEventListener("click", async () => {
       showError(result.error === "invalid" ? "importInvalid" : "importFailed");
       return;
     }
-    store = {
-      weeks: result.weeks || {},
-      reminder: typeof result.reminder === "string" ? result.reminder : "",
-      reminderOpen: result.reminderOpen === true,
-    };
+    clearTimeout(saveTimer);
+    mounted = false;
+    disarmDeleteUndo();
+    store = loadStore(result);
     unreadable = false;
     clearError();
     showWeek(viewMonday);
@@ -1295,6 +1354,43 @@ note.addEventListener("click", (event) => {
   scheduleSave();
 });
 
+const priorityMenu = document.getElementById("task-priority-menu");
+let priorityRow = null;
+
+note.addEventListener("contextmenu", (event) => {
+  const row = event.target.closest('.day .task');
+  if (!row || !taskHasContent(readTask(row)) || !confirmEl.hidden || !settingsEl.hidden) return;
+  event.preventDefault();
+  if (priorityMenu.matches(":popover-open")) {
+    priorityMenu.hidePopover();
+    if (priorityRow === row) return;
+  }
+  priorityRow = row;
+  priorityMenu.setAttribute("aria-label", t("priority"));
+  for (const button of priorityMenu.querySelectorAll("button")) {
+    button.textContent = t(button.dataset.priority || "priorityDefault");
+    button.setAttribute("aria-pressed", String(button.dataset.priority === row.dataset.priority));
+  }
+  priorityMenu.showPopover();
+  const { width, height } = priorityMenu.getBoundingClientRect();
+  priorityMenu.style.left = `${Math.max(0, Math.min(event.clientX, innerWidth - width))}px`;
+  priorityMenu.style.top = `${Math.max(0, Math.min(event.clientY, innerHeight - height))}px`;
+});
+
+priorityMenu.addEventListener("click", (event) => {
+  const button = event.target.closest("button[data-priority]");
+  if (!button) return;
+  if (priorityRow?.isConnected) {
+    setTaskPriority(priorityRow, button.dataset.priority);
+    scheduleSave();
+  }
+  priorityMenu.hidePopover();
+});
+
+document.addEventListener("pointerdown", (event) => {
+  if (event.button === 0 && !priorityMenu.contains(event.target)) priorityMenu.hidePopover();
+});
+
 note.addEventListener("input", (event) => {
   if (editingField(event.target)) disarmDeleteUndo();
   if (event.target.closest && event.target.closest(".reminder-body")) {
@@ -1304,7 +1400,7 @@ note.addEventListener("input", (event) => {
   const row = event.target.closest && event.target.closest(".task");
   if (!row) return;
   if (event.target.classList && event.target.classList.contains("task-hours")) fitHourField(event.target);
-  syncTaskChrome(row);
+  syncEditedTask(row);
   scheduleSave();
 });
 
@@ -1323,7 +1419,16 @@ note.addEventListener("focusout", (event) => {
   if (!editor || !note.contains(editor)) return;
   if (!editor.textContent.trim()) editor.innerHTML = "";
   const row = editor.closest(".task");
-  if (row) syncTaskChrome(row);
+  if (row) {
+    const list = listOf(row);
+    const task = readTask(row);
+    if (list.dataset.list === "day" && row !== list.lastElementChild
+        && !taskHasContent(task) && task.hours === "") {
+      row.remove();
+    } else {
+      syncTaskChrome(row);
+    }
+  }
   scheduleSave();
 });
 
@@ -1340,7 +1445,7 @@ note.addEventListener("paste", (event) => {
   if (clean && textOf(clean).trim()) document.execCommand("insertHTML", false, clean);
   else document.execCommand("insertText", false, text);
   const row = editor.closest(".task");
-  if (row) syncTaskChrome(row);
+  if (row) syncEditedTask(row);
   scheduleSave();
 });
 
@@ -1381,6 +1486,10 @@ note.addEventListener("keydown", (event) => {
 });
 
 document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && priorityMenu.matches(":popover-open")) {
+    priorityMenu.hidePopover();
+    return;
+  }
   if (event.key === "Escape" && !settingsEl.hidden) {
     if (!fontPicker.hidden) closeFontPicker();
     else closeSettings();
@@ -1438,11 +1547,7 @@ async function init() {
   if (api && api.load_note) {
     try {
       const loaded = await api.load_note();
-      store = {
-        weeks: loaded.weeks || {},
-        reminder: typeof loaded.reminder === "string" ? loaded.reminder : "",
-        reminderOpen: loaded.reminderOpen === true,
-      };
+      store = loadStore(loaded);
       if (loaded.unreadable) {
         unreadable = true;
         showError("readFailed");
@@ -1461,6 +1566,12 @@ note.addEventListener("scroll", () => {
   scrollTimer = setTimeout(() => note.classList.remove("is-scrolling"), 700);
 });
 
+window.addEventListener("focus", () => {
+  if (mounted) refreshToday();
+});
+document.addEventListener("visibilitychange", () => {
+  if (mounted && !document.hidden) refreshToday();
+});
 window.addEventListener("pywebviewready", init);
 window.setTimeout(() => {
   if (!window.pywebview) init();

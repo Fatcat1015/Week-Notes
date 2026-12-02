@@ -35,6 +35,8 @@ The format buttons mark the selected text **bold**, *italic*, <u>underline</u>, 
 
 **Reminders**, at the top of the week, is one paragraph for every week. Open or close it with the heading. Editing it in any week changes it for the others.
 
+**Deadlines** are shared across every week. Existing deadlines from older saves are combined into the shared list in week order.
+
 The left arrow opens the previous week. The right arrow opens the next week, including weeks still ahead. What you type is saved on its own.
 
 Hover the right side of a task or a deadline for the trash icon. Confirm deletes it. Cancel leaves it. Ctrl+Z puts it back.
@@ -96,6 +98,8 @@ python -m venv .venv
 格式按钮可以把选中的文字标成 **粗体**、*斜体*、<u>下划线</u>或~~删除线~~。Ctrl+B、Ctrl+I、Ctrl+U 和 Ctrl+Shift+X 作用相同。从窗口里复制时，这四种格式会保留。
 
 最上方的 **提醒** 是一段每周都在的文字。点击标题可以展开或收起。在任意一周里修改，其他周也会一起改变。
+
+**截止日期** 在所有周之间共享。旧存档中的截止日期会按周合并到同一个列表。
 
 左箭头打开上一周。右箭头打开下一周，也包括还没到的周。输入的内容会自行保存。
 
