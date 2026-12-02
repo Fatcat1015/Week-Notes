@@ -10,6 +10,8 @@ Download the repository and double-click `Week Note.exe`. Python does not need t
 
 WebView2 is already present on current Windows 10 and Windows 11. The window opens on this week, Monday through Sunday.
 
+Week Note uses a single window. Launching it again brings that window forward, or expands it if it has been shrunk to the floating icon.
+
 ## Change the app
 
 The executable is built from `app.py`. To rebuild it you need Python 3.14:
@@ -25,6 +27,10 @@ python -m venv .venv
 
 Type a deadline or a task for a day. Press Enter to start the next one. Hover a task and drag the lines at its left to reorder it, or drop it on another day.
 
+Each day keeps an **Add a task** row at the bottom. A fresh row appears as soon as you type or paste into it. If you clear a task with no other details, its empty row disappears when you leave the editor.
+
+Right-click an existing daily task to set its priority. **Default** clears the mark. **High importance**, **Medium**, and **Low** show a red, yellow, or blue exclamation mark to the left of the task text.
+
 Once a task has text, you can set what it costs and mark what happened to it:
 
 - **Time.** Hours, shown as `2 h` or `0.5 h`.
@@ -38,6 +44,8 @@ The format buttons mark the selected text **bold**, *italic*, <u>underline</u>, 
 **Deadlines** are shared across every week. Existing deadlines from older saves are combined into the shared list in week order.
 
 The left arrow opens the previous week. The right arrow opens the next week, including weeks still ahead. What you type is saved on its own.
+
+The **Today** marker updates at local midnight while the app is open. The selected week stays in view.
 
 Hover the right side of a task or a deadline for the trash icon. Confirm deletes it. Cancel leaves it. Ctrl+Z puts it back.
 
@@ -74,6 +82,8 @@ Hover the right side of a task or a deadline for the trash icon. Confirm deletes
 
 当前的 Windows 10 和 Windows 11 已经带有 WebView2。窗口打开后显示本周，从周一到周日。
 
+Week Note 只打开一个窗口。再次启动时，已有窗口会回到前台。如果窗口已缩成悬浮图标，就会重新展开。
+
 ### 重新构建
 
 可执行文件由 `app.py` 构建。重新构建需要 Python 3.14：
@@ -89,6 +99,10 @@ python -m venv .venv
 
 在截止日期或某一天里写下任务。按 Enter 开始下一条。把指针放在任务上，拖左侧的三条线可以调整顺序，也可以拖到另一天。
 
+每天的任务列表底部都有一行 **添加任务**。输入或粘贴内容后，底部会马上出现新的一行。如果清空了一条没有其他信息的任务，离开编辑框时，该空行会消失。
+
+右键点击已有的每日任务，可设置优先级。**默认** 会清除标记。选 **高**、**中** 或 **低** 时，任务文字左侧会分别显示红色、黄色或蓝色感叹号。
+
 任务有文字之后，可以记下耗时和结果：
 
 - **时间。** 小时，显示为 `2 h` 或 `0.5 h`。
@@ -102,6 +116,8 @@ python -m venv .venv
 **截止日期** 在所有周之间共享。旧存档中的截止日期会按周合并到同一个列表。
 
 左箭头打开上一周。右箭头打开下一周，也包括还没到的周。输入的内容会自行保存。
+
+应用保持打开时，**今天** 标记会在本地时间午夜更新，当前查看的周会继续显示。
 
 把指针移到任务或截止日期右侧，会出现垃圾桶。确认后删除。取消则保留。Ctrl+Z 可以撤销上一次删除。
 
