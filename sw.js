@@ -1,4 +1,4 @@
-const assets = ['index.html', 'icon.png', 'app.css', 'app.js', 'fonts/CourierPrime-Bold.ttf', 'fonts/CourierPrime-BoldItalic.ttf', 'fonts/CourierPrime-Italic.ttf', 'fonts/CourierPrime-Regular.ttf', 'fonts/OFL.txt', 'mobile.js', 'mobile.css', 'app.webmanifest'], version = '150d0c70f9758d8669b04dac12fa16d3ad42dcee3aec8d9d026de3bfde09ec04';
+const assets = ['index.html', 'icon.png', 'app.css', 'app.js', 'fonts/CourierPrime-Bold.ttf', 'fonts/CourierPrime-BoldItalic.ttf', 'fonts/CourierPrime-Italic.ttf', 'fonts/CourierPrime-Regular.ttf', 'fonts/OFL.txt', 'mobile.js', 'sync.js', 'mobile.css', 'app.webmanifest'], version = 'a70995452003457aa927d4a0003ca8130c208e2c271ca91e33aed7f04a69ada0';
 const prefix = self.registration.scope + "week-note-";
 const cacheName = prefix + version;
 self.oninstall = event => event.waitUntil((async () => {

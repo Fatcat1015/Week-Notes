@@ -6,7 +6,20 @@
   note.after(storage);
   let previous;
   let clearing = false;
+  let syncState;
+  function persist(data, state) {
+    if (clearing || localStorage.getItem(key) !== previous) throw Error("Storage changed");
+    const json = JSON.stringify({...data, phoneSync:state});
+    localStorage.setItem(key, json);
+    previous = json;
+    syncState = state;
+  }
   const clear = document.createElement("button");
+  const sync = phoneSync({
+    key, storage, clear,
+    read:() => ({data:JSON.parse(previous || "{}"), state:syncState, revision:previous}),
+    persist
+  });
   clear.id = "clear-data";
   settingsExport.after(clear);
   const dialog = document.createElement("dialog");
@@ -19,8 +32,8 @@
     clear.textContent = zh ? "清除数据" : "Clear data";
     dialog.querySelector("strong").textContent = zh ? "清除本机记录？" : "Clear notes on this device?";
     dialog.querySelector("p").textContent = zh
-      ? "所有周的任务、截止日期和提醒将永久删除。此操作无法撤销。"
-      : "This permanently deletes all weeks of tasks, deadlines and reminders here. You can’t undo this.";
+      ? "将断开同步并永久清除本机所有周的记录。Notion 中的数据将保留。"
+      : "Disconnect sync and permanently clear all tasks, deadlines and reminders on this device? Notion data stays intact.";
     dialog.querySelector("[value=cancel]").textContent = zh ? "取消" : "Cancel";
     dialog.querySelector("[value=clear]").textContent = zh ? "确认清除" : "Delete all notes";
   }
@@ -32,8 +45,9 @@
     if (dialog.returnValue !== "clear") return;
     try {
       if (localStorage.getItem(key) !== previous) throw Error();
-      clearing = true;
+      sync.notion_disconnect();
       localStorage.removeItem(key);
+      clearing = true;
       location.reload();
     } catch {
       clearing = false;
@@ -41,6 +55,7 @@
     }
   };
   window.pywebview = { api: {
+    ...sync,
     get_settings() {
       const language = localStorage.getItem(key+":language") || "en";
       return { language, fontSize:Number(localStorage.getItem(key+":size")) || 16,
@@ -53,6 +68,7 @@
         previous = localStorage.getItem(key);
         const data = JSON.parse(previous ?? "{}");
         if (!data || typeof data !== "object" || Array.isArray(data)) throw Error();
+        syncState = data.phoneSync;
         return data;
       } catch {
         return { unreadable: true };
@@ -64,9 +80,7 @@
         storage.firstChild.textContent = "Changed in another tab. Export before reloading.";
         return {ok:false};
       }
-      const json = JSON.stringify(data);
-      localStorage.setItem(key, json);
-      previous = json;
+      persist(data, syncState);
       return {ok:true};
     }
   }};
@@ -123,6 +137,7 @@
     }
     const timer = setTimeout(() => {
       active = true;
+      draggedTask = row;
       row.classList.add("is-dragging");
       document.body.classList.add("is-task-drag");
       track();
@@ -141,6 +156,7 @@
       cancelAnimationFrame(frame);
       grip.onpointermove = grip.onpointerup = grip.onpointercancel = grip.onlostpointercapture = null;
       clearDragMarks();
+      draggedTask = null;
       document.body.classList.remove("is-task-drag");
       if (ev.type !== "pointerup") return;
       if (active && moved) moveDraggedTask(row, dropTargetAt(innerWidth/2,ev.clientY));

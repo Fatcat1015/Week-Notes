@@ -60,10 +60,10 @@
           <button type="button" id="notion-help-open" aria-label="How to connect to Notion" aria-controls="notion-help" title="How to connect to Notion">?</button>
         </div>
         <div id="notion-credentials">
-          <p class="notion-hint">Share a parent page with your Notion internal integration. Connecting creates a dashboard and syncs your saved tasks.</p>
-          <label for="notion-parent">Parent page URL or ID</label>
+          <p class="notion-hint">Use your private Week Note service. Never enter a Notion token. The phone key lasts for this browser session.</p>
+          <label for="notion-parent">Worker URL</label>
           <input id="notion-parent" type="text" autocomplete="off" spellcheck="false" />
-          <label for="notion-token">Integration token</label>
+          <label for="notion-token">Phone key</label>
           <input id="notion-token" type="password" autocomplete="off" spellcheck="false" />
         </div>
         <div class="settings-actions">
@@ -101,10 +101,13 @@
         <section id="notion-help" hidden aria-labelledby="notion-help-title">
           <p id="notion-help-title" tabindex="-1">Connect to Notion</p>
           <ol class="notion-help-steps">
-            <li>In the Notion developer portal, create an <strong>internal connection</strong> named Week Note. Enable <strong>Read content</strong>, <strong>Insert content</strong>, and <strong>Update content</strong>. Copy its integration token.</li>
-            <li>Open the Notion page where you want your Week Note dashboard. In the page’s <strong>⋯</strong> menu, choose <strong>Add connections</strong> and select Week Note. Copy the page URL.</li>
-            <li>Return to Settings, paste the page URL and token, then click <strong>Connect</strong>.</li>
-          </ol>
+  <li>Export a backup before connecting. Use the same task database as Windows.</li>
+  <li>Enter the address of your own Week Note Worker and its private phone key.
+      Only enter the key on a trusted device. Never enter a Notion token here.</li>
+  <li>Check the change counts before enabling sync. Review conflicting tasks in Settings.
+      Reminders, task order and text styling stay on this device.</li>
+  <li>After closing this browser session, reconnect to send any offline edits.</li>
+</ol>
           <div class="settings-actions">
             <button type="button" id="notion-help-portal">Open Notion Developer Portal</button>
             <button type="button" id="notion-help-back">Back to Settings</button>
@@ -121,5 +124,5 @@
       <button type="button" data-priority="low"></button>
     </div>
     <script src="app.js"></script>
-  <script src="mobile.js"></script></body>
+  <script src="sync.js"></script><script src="mobile.js"></script></body>
 </html>
