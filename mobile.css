@@ -15,14 +15,19 @@ body { height:100dvh; padding-bottom:env(safe-area-inset-bottom); box-sizing:bor
 #days button { flex:1; min-width:0; padding:0; height:44px; border:0; background:none; color:inherit; font:inherit; border-radius:6px }
 #days button[aria-pressed=true] { background:var(--ink); color:var(--paper) }
 #days small { display:block; font-size:11px }
-#note { padding:0 10px 60px 38px; overflow-y:auto; font-size:var(--note-size) }
-.task-line { min-height:44px }
+#note { padding:0 10px 60px 52px; overflow-y:auto; font-size:var(--note-size) }
+.task-line { min-height:48px }
 .editor, input, textarea, .task-priority { font-size:max(16px,var(--note-size)) !important }
-.task-priority { align-self:center }
+.task-line .editor, .task-priority {
+  align-self:baseline;
+  line-height:1.45;
+  padding-block:max(2px, calc(24px - .725em));
+}
+.task-priority { position:relative; top:.05em }
 .task-edge { width:28px }
 .task-delete, .task-grip { opacity:1; pointer-events:auto }
-.task-grip { width:36px; left:-36px; touch-action:none; user-select:none; -webkit-touch-callout:none; -webkit-user-select:none }
-.task-grip svg { left:18px; width:14px; height:14px; pointer-events:none }
+.task-grip { width:48px; left:-48px; height:100%; min-height:48px; color:var(--muted); touch-action:none; user-select:none; -webkit-touch-callout:none; -webkit-user-select:none }
+.task-grip svg { left:50%; width:24px; height:24px; pointer-events:none }
 .task-priority-menu button { min-height:42px; min-width:64px }
 .task-action { min-width:32px; min-height:36px }
 #storage { font:12px system-ui; color:var(--muted); text-align:center; padding:5px }
