@@ -1,4 +1,4 @@
-html { -webkit-text-size-adjust:100%; text-size-adjust:100% }
+html { -webkit-text-size-adjust:100%; text-size-adjust:100%; --phone-size:max(16px,var(--note-size)) }
 #collapse { display:none }
 .top {
   position:relative;
@@ -11,6 +11,8 @@ html { -webkit-text-size-adjust:100%; text-size-adjust:100% }
 .top .nav { flex:0 0 40px; padding:0 }
 .week-label { min-width:0; text-align:center }
 #range, #when { display:block; width:100%; text-align:center; text-wrap:balance }
+#range, .block h2, .reminder-toggle { font-size:calc(var(--phone-size) + 2px) }
+#when, .day.is-today h2::after { font-size:var(--phone-size) }
 #settings-open { position:absolute; right:4px; top:50%; transform:translateY(-50%); width:40px; height:40px }
 #settings-open svg { width:19px; height:19px }
 #settings-locate, #settings-import, .notion-heading, #notion-credentials,
@@ -22,10 +24,10 @@ html { -webkit-text-size-adjust:100%; text-size-adjust:100% }
 #clear-dialog::backdrop { background:#0006 }
 body { height:100dvh; padding-bottom:env(safe-area-inset-bottom); box-sizing:border-box }
 .nav, .tool { min-width:40px; min-height:40px }
-#days { display:flex; gap:2px; padding:4px 8px; border-bottom:1px solid var(--muted) }
-#days button { flex:1; min-width:0; padding:0; height:44px; border:0; background:none; color:inherit; font:inherit; border-radius:6px }
+#days { display:flex; flex:none; overflow-x:auto; gap:2px; padding:4px 8px; border-bottom:1px solid var(--muted); font-size:var(--phone-size); line-height:1.2 }
+#days button { flex:1; min-width:2.15em; padding:0; min-height:44px; border:0; background:none; color:inherit; font:inherit; border-radius:6px; white-space:nowrap }
 #days button[aria-pressed=true] { background:var(--ink); color:var(--paper) }
-#days small { display:block; font-size:11px }
+#days small { display:block; font-size:inherit }
 #note { padding:0 10px 60px 52px; overflow-y:auto; font-size:var(--note-size) }
 .task-line {
   display:grid;
@@ -33,7 +35,7 @@ body { height:100dvh; padding-bottom:env(safe-area-inset-bottom); box-sizing:bor
   align-items:start;
   min-height:48px;
 }
-.editor, input, textarea, .task-priority { font-size:max(16px,var(--note-size)) !important }
+.editor, input, textarea, .task-priority { font-size:var(--phone-size) !important }
 .task-line .editor {
   grid-column:2;
   line-height:1.45;
