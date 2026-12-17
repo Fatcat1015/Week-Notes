@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Week Note connection check</title>
+<style>
+body{margin:8vh auto;padding:0 20px;max-width:30rem;font:17px/1.5 system-ui;color:#2b2926;background:#f4f0e6}
+h1{font-size:1.4rem}h2{font-size:1rem}p{margin:.7rem 0}small{display:block}
+section{padding:12px 0;border-block:1px solid #bab5aa}b{float:right}a{color:inherit}
+button{font:inherit;padding:.6rem .9rem;border:none;border-radius:.4rem;background:#2b2926;color:white;margin:12px 14px 12px 0}
+button:disabled{opacity:.6}
+</style>
+<h1>Week Note connection check</h1>
+<p>This test never reads your notes or phone key.</p>
+<section aria-live="polite">
+  <p>Worker reachability <b id="simple">Waiting</b></p>
+  <p>Sync request <b id="sync">Waiting</b></p>
+</section>
+<h2 id="summary" role="status">Checking…</h2>
+<p id="hint"></p>
+<button id="again" disabled>Test again</button>
+<a id="setup" hidden>Open Settings</a>
+<script>
+const host = location.hash.slice(8);
+const get = id => document.getElementById(id);
+async function probe(id, preflight) {
+  const started = performance.now();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(),10000);
+  get(id).textContent = "Checking…";
+  try {
+    // A text POST avoids preflight. The second request uses the same headers
+    // as sync, but deliberately has no valid credential or task operation.
+    const response = await fetch("https://"+host+"/sync", {
+      method:"POST", credentials:"omit", cache:"no-store", redirect:"error",
+      headers:preflight ? {Authorization:"Bearer connection-check","Content-Type":"application/json"} : {},
+      body:"{}", signal:controller.signal
+    });
+    if (response.status !== 401 || (await response.json()).error !== "Check your phone key.") {
+      get(id).textContent = "HTTP "+response.status;
+      return false;
+    }
+    get(id).textContent = "OK · "+((performance.now()-started)/1000).toFixed(1)+" s";
+    return true;
+  } catch {
+    get(id).textContent = controller.signal.aborted ? "Timed out" : "Failed";
+    return false;
+  } finally {clearTimeout(timer)}
+}
+async function check() {
+  get("again").disabled = true;
+  get("summary").textContent = "Checking…";
+  get("hint").textContent = "";
+  const [simple,sync] = await Promise.all([probe("simple",false),probe("sync",true)]);
+  get("summary").textContent = sync ? "Sync requests can reach the Worker." :
+    simple ? "The Worker responds, but the browser’s sync request failed." : "This connection cannot reach the Worker right now.";
+  get("hint").textContent = sync ? "Open Settings in the same browser to try connecting. This test hasn’t checked your key or Notion." :
+    "If you’re on Wi-Fi, switch to mobile data and tap Test again. If both fail, report the two results. Keep your key private.";
+  get("again").disabled = false;
+}
+(async () => {
+  const bytes = await crypto.subtle.digest("SHA-256",new TextEncoder().encode("https://"+host));
+  if (!location.hash.startsWith("#worker=") || Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,"0")).join("") !==
+    "2e303eae1d3982d7c2cc93073934bbab21a1a616b40fae883abb9ca40d851088") {
+    get("summary").textContent="Open the complete connection check link.";
+    return;
+  }
+  get("setup").href="./update.html?v=4"+location.hash;
+  get("setup").hidden=false;
+  get("again").onclick=check;
+  await check();
+})();
+</script>
+</html>

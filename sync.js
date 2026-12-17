@@ -15,6 +15,15 @@ function phoneSync({key, storage, clear, read, persist}) {
   notionFields.parent.spellcheck = false;
   notionFields.token.autocomplete = "off";
   notionFields.token.placeholder = "Paste phone key";
+  let retryAddress;
+  const clearRetry = () => {
+    if (retryAddress) notionFields.token.value = "";
+    retryAddress = null;
+  };
+  notionFields.parent.addEventListener("input",clearRetry);
+  new MutationObserver(() => {
+    if (settingsEl.hidden) clearRetry();
+  }).observe(settingsEl,{attributes:true,attributeFilter:["hidden"]});
 
   function workerAddress(value) {
     const input = value.trim();
@@ -44,6 +53,7 @@ function phoneSync({key, storage, clear, read, persist}) {
     storage.firstChild.textContent = session ? message : "On this device only";
     return {connected:!!session, message, parent:session?.url};
   }
+  class ConnectionError extends Error {}
   async function request(auth, body) {
     let response;
     const controller = new AbortController();
@@ -55,8 +65,10 @@ function phoneSync({key, storage, clear, read, persist}) {
         body:JSON.stringify(body), signal:controller.signal
       });
     } catch {
-      throw Error(navigator.onLine === false ? "Offline. Phone edits are saved locally." :
-        "Sync unavailable. Could not reach "+new URL(auth.url).host+". Check the address or try another network.");
+      const reason = controller.signal.aborted ? "No reply after 30 seconds." :
+        "Could not reach "+new URL(auth.url).host+".";
+      throw new ConnectionError(navigator.onLine === false ? "Offline. Phone edits are saved locally." :
+        "Sync unavailable. "+reason+" If you’re on Wi-Fi, try mobile data. Your notes stay on this device.");
     } finally { clearTimeout(timer); }
     let result;
     try { result = await response.json(); }
@@ -191,6 +203,7 @@ function phoneSync({key, storage, clear, read, persist}) {
     return error instanceof TypeError ? "Could not process the task data. Phone edits stay local." : error.message;
   }
   async function connect(secret,address) {
+    retryAddress = null;
     try {
       const auth = checkInputs(address,secret);
       if (!(await saveNow())) throw Error("Save your notes before connecting.");
@@ -205,7 +218,15 @@ function phoneSync({key, storage, clear, read, persist}) {
       sessionStorage.setItem(sessionKey,JSON.stringify(auth));
       session = auth;
       return status("Connected");
-    } catch (error) { return status(message(error)); }
+    } catch (error) {
+      // Retain the masked key only for retrying the same address in this open dialog.
+      if (error instanceof ConnectionError && !settingsEl.hidden && !notionFields.token.value &&
+          notionFields.parent.value === address) {
+        notionFields.token.value = secret;
+        retryAddress = address;
+      }
+      return status(message(error));
+    }
   }
   function disconnect() {
     sessionStorage.removeItem(sessionKey);
