@@ -1,0 +1,18 @@
+#collapse, #settings-open { display:none }
+body { height:100dvh; padding-bottom:env(safe-area-inset-bottom); box-sizing:border-box }
+.nav, .tool { min-width:40px; min-height:40px }
+#days { display:flex; gap:2px; padding:4px 8px; border-bottom:1px solid var(--muted) }
+#days button { flex:1; min-width:0; padding:0; height:44px; border:0; background:none; color:inherit; font:inherit; border-radius:6px }
+#days button[aria-pressed=true] { background:var(--ink); color:var(--paper) }
+#days small { display:block; font-size:11px }
+#note { padding:0 10px 60px 26px; overflow-y:auto }
+.task-line { min-height:44px }
+.editor, input, textarea { font-size:16px !important }
+.task-edge { width:28px }
+.task-delete, .task-grip { opacity:1; pointer-events:auto }
+.task-grip { width:26px; left:-26px }
+.task-grip svg { left:14px }
+.task-action { min-width:32px; min-height:36px }
+#storage { font:12px system-ui; color:var(--muted); text-align:center; padding:5px }
+#storage button { background:none; border:none; color:inherit; text-decoration:underline; padding:8px }
+.day[hidden] { display:none }
