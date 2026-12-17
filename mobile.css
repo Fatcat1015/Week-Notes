@@ -1,17 +1,29 @@
-#collapse, #settings-open { display:none }
+#collapse { visibility:hidden }
+.top { grid-template-columns: 40px 1fr minmax(0,auto) 1fr 40px; padding-inline:4px }
+#settings-open { width:40px; height:40px; align-self:center }
+#settings-open svg { width:19px; height:19px }
+#settings-locate, #settings-import, .notion-heading, #notion-credentials,
+#notion-credentials + .settings-actions, #notion-status, #notion-conflicts,
+#settings-font-label, .settings-font-row { display:none }
+.settings-card button, #clear-dialog button { min-height:42px }
+#clear-data, #clear-dialog button[value="clear"] { color:#b32422 }
+#clear-dialog { max-width:min(290px,80vw); border:1px solid var(--line); background:var(--paper); color:var(--ink) }
+#clear-dialog::backdrop { background:#0006 }
 body { height:100dvh; padding-bottom:env(safe-area-inset-bottom); box-sizing:border-box }
 .nav, .tool { min-width:40px; min-height:40px }
 #days { display:flex; gap:2px; padding:4px 8px; border-bottom:1px solid var(--muted) }
 #days button { flex:1; min-width:0; padding:0; height:44px; border:0; background:none; color:inherit; font:inherit; border-radius:6px }
 #days button[aria-pressed=true] { background:var(--ink); color:var(--paper) }
 #days small { display:block; font-size:11px }
-#note { padding:0 10px 60px 26px; overflow-y:auto }
+#note { padding:0 10px 60px 38px; overflow-y:auto; font-size:var(--note-size) }
 .task-line { min-height:44px }
-.editor, input, textarea { font-size:16px !important }
+.editor, input, textarea, .task-priority { font-size:max(16px,var(--note-size)) !important }
+.task-priority { align-self:center }
 .task-edge { width:28px }
 .task-delete, .task-grip { opacity:1; pointer-events:auto }
-.task-grip { width:26px; left:-26px }
-.task-grip svg { left:14px }
+.task-grip { width:36px; left:-36px; touch-action:none; user-select:none; -webkit-touch-callout:none; -webkit-user-select:none }
+.task-grip svg { left:18px; width:14px; height:14px; pointer-events:none }
+.task-priority-menu button { min-height:42px; min-width:64px }
 .task-action { min-width:32px; min-height:36px }
 #storage { font:12px system-ui; color:var(--muted); text-align:center; padding:5px }
 #storage button { background:none; border:none; color:inherit; text-decoration:underline; padding:8px }

@@ -1,7 +1,8 @@
-const assets = ['index.html', 'icon.png', 'app.css', 'app.js', 'fonts/CourierPrime-Bold.ttf', 'fonts/CourierPrime-BoldItalic.ttf', 'fonts/CourierPrime-Italic.ttf', 'fonts/CourierPrime-Regular.ttf', 'fonts/OFL.txt', 'mobile.js', 'mobile.css', 'app.webmanifest'], version = 'fa768576acf23bb96221b78f50201b33a50c191c77e2f449148a4c383908dcef';
+const assets = ['index.html', 'icon.png', 'app.css', 'app.js', 'fonts/CourierPrime-Bold.ttf', 'fonts/CourierPrime-BoldItalic.ttf', 'fonts/CourierPrime-Italic.ttf', 'fonts/CourierPrime-Regular.ttf', 'fonts/OFL.txt', 'mobile.js', 'mobile.css', 'app.webmanifest'], version = 'c936f13dce64988843163198d9c0e4188595d3aa0447745313493792d03ddf56';
 const prefix = self.registration.scope + "week-note-";
 const cacheName = prefix + version;
-self.oninstall = event => event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(assets)));
+self.oninstall = event => event.waitUntil(caches.open(cacheName).then(cache =>
+  cache.addAll(assets.map(path => new Request(path, {cache:"reload"})))));
 self.onactivate = event => event.waitUntil((async () => {
   for (const key of await caches.keys()) {
     if (key.startsWith(prefix) && key !== cacheName) await caches.delete(key);
