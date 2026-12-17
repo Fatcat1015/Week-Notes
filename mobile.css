@@ -19,6 +19,8 @@ html { -webkit-text-size-adjust:100%; text-size-adjust:100%; --phone-size:max(16
 #settings-font-label, .settings-font-row { display:none }
 .settings-card button, #clear-dialog button { min-height:42px }
 .settings-card { width:min(360px,calc(100% - 24px)) }
+#pair-open-row { margin:0 0 10px }
+#pair-page .notion-help-steps, #pair-message { font-size:15px }
 #notion-credentials input { min-height:40px; border-radius:4px; padding:4px }
 #notion-conflicts summary { padding-block:8px }
 #clear-data, #clear-dialog button[value="clear"] { color:#b32422 }

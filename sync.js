@@ -5,11 +5,20 @@ const phonePagesHost = "week-note-link-fc1015.pages.dev";
 // Neither the service address nor the phone key is included in a note export.
 function phoneSync({key, storage, clear, read, persist}) {
   const sessionKey = key + ":session";
+  const deviceKey = key + ":device";
   const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
   const fields = ["title","date","state","priority","why","hours"];
   const equal = (a,b) => a === b || (!!a && !!b && fields.every(k => a[k] === b[k]));
   let session, pending;
-  try { session = JSON.parse(sessionStorage.getItem(sessionKey)); } catch {}
+  try {
+    const remembered = JSON.parse(localStorage.getItem(deviceKey));
+    if (remembered && remembered.until <= Date.now()) localStorage.removeItem(deviceKey);
+    session = JSON.parse(sessionStorage.getItem(sessionKey)) || (remembered?.until > Date.now() ? remembered : null);
+    if (session?.until && (session.until <= Date.now() || session.url !== "https://"+phonePagesHost)) {
+      sessionStorage.removeItem(sessionKey);
+      session = null;
+    }
+  } catch {}
   const addressKey = key + ":worker";
   try { notionFields.parent.value = session?.url || localStorage.getItem(addressKey) || ""; } catch {}
   notionFields.parent.placeholder = "Paste Worker URL";
@@ -57,6 +66,7 @@ function phoneSync({key, storage, clear, read, persist}) {
 
   function status(message) {
     storage.firstChild.textContent = session ? message : "On this device only";
+    settingsPath.textContent = session ? "This device and Notion" : "On this device only";
     return {connected:!!session, message, parent:session?.url};
   }
   class ConnectionError extends Error {}
@@ -79,7 +89,10 @@ function phoneSync({key, storage, clear, read, persist}) {
     let result;
     try { result = await response.json(); }
     catch { throw Error("Unexpected Worker response (HTTP "+response.status+"). Check the Worker URL."); }
-    if (!response.ok) throw Error(result.error || "Service unavailable.");
+    if (!response.ok) {
+      if (response.status === 401 && auth === session && auth.until) disconnect();
+      throw Error(result.error || "Service unavailable.");
+    }
     return result;
   }
   function localTasks(data) {
@@ -208,25 +221,32 @@ function phoneSync({key, storage, clear, read, persist}) {
   function message(error) {
     return error instanceof TypeError ? "Could not process the task data. Phone edits stay local." : error.message;
   }
-  async function connect(secret,address) {
+  async function connect(secret,address,pair=null) {
     retryAddress = null;
     try {
-      const auth = checkInputs(address,secret);
+      const auth = pair ? {url:"https://"+phonePagesHost,secret:pair.secret,until:pair.until} : checkInputs(address,secret);
       if (!(await saveNow())) throw Error("Save your notes before connecting.");
       const snapshot = read();
       const {state,pushes,pulls,conflicts} = await plan(auth,snapshot);
       if (snapshot.revision !== read().revision) throw Error("Notes changed. Reconnect to review.");
+      const duration = pair?.remember ? "for up to 90 days on this device" : "during this session";
       if (!confirm("Enable two-way sync with "+new URL(auth.url).host+"?\n"+pushes.length+" changes to Notion, "+
-        pulls.size+" to this phone, "+conflicts.length+" conflicts to review.\nTasks and deadlines sync automatically during this session. Reminders and order stay local."))
+        pulls.size+" to this phone, "+conflicts.length+" conflicts to review.\nTasks and deadlines sync automatically "+duration+". Reminders and order stay local."))
         return status("Connection canceled.");
       auth.source = state.source;
       localStorage.setItem(addressKey,auth.url);
-      sessionStorage.setItem(sessionKey,JSON.stringify(auth));
+      if (pair?.remember) {
+        localStorage.setItem(deviceKey,JSON.stringify(auth));
+        sessionStorage.removeItem(sessionKey);
+      } else {
+        sessionStorage.setItem(sessionKey,JSON.stringify(auth));
+        localStorage.removeItem(deviceKey);
+      }
       session = auth;
       return status("Connected");
     } catch (error) {
       // Retain the masked key only for retrying the same address in this open dialog.
-      if (error instanceof ConnectionError && !settingsEl.hidden && !notionFields.token.value &&
+      if (!pair && error instanceof ConnectionError && !settingsEl.hidden && !notionFields.token.value &&
           notionFields.parent.value === address) {
         notionFields.token.value = secret;
         retryAddress = address;
@@ -236,6 +256,8 @@ function phoneSync({key, storage, clear, read, persist}) {
   }
   function disconnect() {
     sessionStorage.removeItem(sessionKey);
+    sessionStorage.removeItem(key+":handoff");
+    localStorage.removeItem(deviceKey);
     session = pending = null;
     notionFields.conflicts.replaceChildren();
     return status("Disconnected. Notes kept on this device.");
@@ -304,6 +326,13 @@ function phoneSync({key, storage, clear, read, persist}) {
   addEventListener("online",queueNotion);
   document.addEventListener("visibilitychange",() => { if (!document.hidden) queueNotion(); });
   return {
+    async finish_pairing() {
+      const pair = JSON.parse(sessionStorage.getItem(key+":handoff"));
+      if (!pair || !/^[a-f0-9]{32}\.[a-f0-9]{64}$/.test(pair.secret) || !(pair.until > Date.now()))
+        return status("Scan a new QR code from your PC.");
+      sessionStorage.removeItem(key+":handoff");
+      return connect(null,null,pair);
+    },
     notion_connect:connect, notion_disconnect:disconnect, notion_sync:sync, notion_accept:accept,
     notion_status:() => status(session ? "Checking Notion…" : "")
   };

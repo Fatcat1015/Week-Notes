@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src https://week-note-link-fc1015.pages.dev; base-uri 'none'; form-action 'none'">
+<title>Week Note · Pair phone</title>
+<style>
+body{background:#f4f0e6;color:#2b2926;font:17px/1.5 system-ui;margin:10vh auto;padding:0 24px;max-width:26rem}
+header{font:700 18px monospace}h1{font-size:26px;line-height:1.2}
+button{font:inherit;display:block;width:100%;padding:12px;background:#2b2926;color:white;border:none;border-radius:6px;margin:16px auto}
+button[hidden]{display:none}a{color:inherit}input{width:20px;height:20px;vertical-align:middle}
+output{display:block;text-align:center;font:bold 38px monospace;letter-spacing:.12em}
+</style>
+<header>Week Note</header>
+<h1 id="title">Sync phone with PC</h1>
+<p id="message" role="status"></p>
+<output id="number"></output>
+<label><input id="remember" type="checkbox"> <span id="trust"></span></label>
+<button id="claim" hidden>Pair</button>
+<a id="cancel" href="./">Return to Week Note</a>
+<script src="./pair.js"></script>
+</html>

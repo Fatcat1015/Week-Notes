@@ -59,8 +59,11 @@
           <span>Notion</span>
           <button type="button" id="notion-help-open" aria-label="How to connect to Notion" aria-controls="notion-help" title="How to connect to Notion">?</button>
         </div>
+        <div class="settings-actions" id="pair-open-row" hidden>
+          <button type="button" id="pair-open">Sync phone with PC</button>
+        </div>
         <div id="notion-credentials">
-          <p class="notion-hint">Use your private Week Note service. Never enter a Notion token. The phone key lasts for this browser session.</p>
+          <p class="notion-hint">Manual setup only. Skip these fields when pairing by QR. Never enter a Notion token.</p>
           <label for="notion-parent">Worker URL</label>
           <input id="notion-parent" type="text" autocomplete="off" spellcheck="false" />
           <label for="notion-token">Phone key</label>
@@ -98,10 +101,22 @@
           <button type="button" id="settings-close">Close</button>
         </div>
         </div>
+        <section id="pair-page" hidden aria-labelledby="pair-title">
+          <h2 id="pair-title" tabindex="-1">Sync phone with PC</h2>
+          <ol class="notion-help-steps" id="pair-steps"></ol>
+          <img id="pair-qr" alt="Week Note pairing QR" hidden>
+          <strong id="pair-code" hidden></strong>
+          <div id="pair-message" role="status"></div>
+          <div class="settings-actions">
+            <button type="button" id="pair-action" hidden></button>
+            <button type="button" id="pair-revoke" hidden></button>
+            <button type="button" id="pair-back">Back to Settings</button>
+          </div>
+        </section>
         <section id="notion-help" hidden aria-labelledby="notion-help-title">
           <p id="notion-help-title" tabindex="-1">Connect to Notion</p>
           <ol class="notion-help-steps">
-  <li>Export a backup before connecting. Use the same task database as Windows.</li>
+  <li>For QR setup, choose Sync phone with PC in Settings on Windows. Manual setup is optional.</li>
   <li>Enter the address of your own Week Note Worker and its private phone key.
       Only enter the key on a trusted device. Never enter a Notion token here.</li>
   <li>Check the change counts before enabling sync. Review conflicting tasks in Settings.

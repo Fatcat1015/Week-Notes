@@ -1435,6 +1435,119 @@ const notionHelpTitle = document.getElementById("notion-help-title");
 const notionHelpStatus = document.getElementById("notion-help-status");
 const settingsCard = settingsMain.parentElement;
 let settingsScrollBeforeHelp = 0;
+const pairPage = document.getElementById("pair-page");
+const pairOpen = document.getElementById("pair-open");
+const pairTitle = document.getElementById("pair-title");
+const pairMessage = document.getElementById("pair-message");
+const pairQR = document.getElementById("pair-qr");
+const pairCode = document.getElementById("pair-code");
+const pairAction = document.getElementById("pair-action");
+const pairRevoke = document.getElementById("pair-revoke");
+const pairBack = document.getElementById("pair-back");
+const pairText = (en,zh) => lang === "zh" ? zh : en;
+let pairTimer, pairGeneration = 0;
+
+function hidePairing() {
+  ++pairGeneration;
+  clearTimeout(pairTimer);
+  pairPage.hidden = true;
+  pairQR.removeAttribute("src");
+  pairCode.textContent = "";
+}
+
+function backFromPairing() {
+  hidePairing();
+  showNotionHelp(false);
+  settingsCard.scrollTop = settingsScrollBeforeHelp;
+  pairOpen.focus({preventScroll:true});
+}
+
+async function pairing(action, code="") {
+  const generation = ++pairGeneration;
+  clearTimeout(pairTimer);
+  pairAction.disabled = pairRevoke.disabled = true;
+  let result;
+  try { result = await window.pywebview.api.phone_pair(action,code); }
+  catch { result = {message:pairText("Pairing unavailable.","暂时无法配对。")}; }
+  if (generation !== pairGeneration) return;
+  const {stage} = result;
+  pairAction.disabled = pairRevoke.disabled = false;
+  pairAction.hidden = pairCode.hidden = pairQR.hidden = pairRevoke.hidden = true;
+  if (stage !== "waiting") pairQR.removeAttribute("src");
+  if (stage !== "confirm") pairCode.textContent = "";
+  function button(label,next,number="") {
+    pairAction.hidden = false;
+    pairAction.textContent = label;
+    pairAction.onclick = () => pairing(next,number);
+  }
+  if (!result.ok) {
+    pairMessage.textContent = result.message;
+    button(pairText("Refresh","刷新"),"status");
+    return;
+  }
+  if (stage === "disconnected") {
+    pairMessage.textContent = pairText("Connect Notion in Settings first, then return here.","请先在设置中连接 Notion，再返回此页。");
+    return;
+  }
+  if (["idle","expired","revoked"].includes(stage)) {
+    pairMessage.textContent = (stage === "expired" ? pairText("Code expired. ","配对已过期。") : "") +
+      pairText("Creating a code sends your Notion credential to Week Note’s Cloudflare service for encrypted storage. Only scan it on your own phone.",
+        "生成二维码会将你的 Notion 凭据发送至 Week Note 的 Cloudflare 服务加密保存。仅用自己的手机扫码。");
+    button(pairText("Generate QR code","生成二维码"),"start");
+    return;
+  }
+  pairRevoke.hidden = false;
+  pairRevoke.textContent = stage === "approved" ? pairText("Revoke phone access","解除配对") : pairText("Cancel pairing","取消配对");
+  pairRevoke.onclick = () => {
+    if (stage !== "approved" || confirm(pairText("Stop this phone syncing? Saved notes will remain.","停止此手机同步？已保存的记录将保留。"))) pairing("revoke");
+  };
+  if (stage === "approved") {
+    pairMessage.textContent = pairText("Phone approved. Finish the sync preview on your phone. Access expires after 90 days.",
+      "手机已获授权。请在手机上完成同步预览。授权有效期为 90 天。");
+    return;
+  }
+  if (stage === "waiting") {
+    pairQR.hidden = false;
+    if (pairQR.getAttribute("src") !== result.qr) pairQR.src = result.qr;
+    pairMessage.textContent = pairText("Scan within 5 minutes. Keep this window open.","请在 5 分钟内扫码，并保持此窗口打开。");
+    pairTimer = setTimeout(()=>pairing("status"),3000);
+  } else if (stage === "confirm") {
+    pairCode.textContent = result.code;
+    pairCode.hidden = false;
+    pairMessage.textContent = pairText("Approve only if your phone shows this number.","请核对手机上的数字，一致才可确认。");
+    button(pairText("Numbers match · Approve","数字一致，确认配对"),"approve",result.code);
+    pairTimer = setTimeout(()=>pairing("status"),Math.max(3000, result.seconds*1000+1000));
+  }
+}
+
+pairOpen.onclick = () => {
+  settingsScrollBeforeHelp = settingsCard.scrollTop;
+  closeFontPicker();
+  settingsMain.hidden = true;
+  pairPage.hidden = false;
+  settingsCard.setAttribute("aria-labelledby","pair-title");
+  pairTitle.textContent = pairOpen.textContent;
+  pairBack.textContent = pairText("Back to Settings","返回设置");
+  document.getElementById("pair-steps").replaceChildren(...[
+    pairText("Connect Notion on this PC and generate a code.","在电脑上连接 Notion 并生成二维码。"),
+    pairText("Scan with your phone camera and tap Pair. Check the numbers match on both screens.","用手机相机扫码，点击配对，核对两端数字。"),
+    pairText("Approve here, then review the changes on your phone before syncing.","在此确认，再在手机上预览并确认同步。")
+  ].map(line => { const item=document.createElement("li"); item.textContent=line; return item; }));
+  pairQR.hidden = pairCode.hidden = pairAction.hidden = pairRevoke.hidden = true;
+  if (!window.pywebview?.api?.phone_pair) {
+    pairMessage.textContent = pairText(
+      "On Windows, open Settings → Sync phone with PC. No Worker URL or phone key is needed. Use the browser where you keep your notes.",
+      "在 Windows 设置中打开“手机与电脑同步”。无需填写服务地址或手机密钥。请使用保存记录的手机浏览器。");
+    pairTitle.focus();
+    settingsCard.scrollTop = 0;
+    return;
+  }
+  pairMessage.textContent = pairText("Checking connection…","正在检查连接…");
+  pairTitle.focus();
+  settingsCard.scrollTop = 0;
+  pairing("status");
+};
+pairBack.onclick = backFromPairing;
 
 function showNotionHelp(show) {
   settingsMain.hidden = show;
@@ -1473,6 +1586,7 @@ document.getElementById("notion-help-portal").addEventListener("click", async ()
 });
 
 function closeSettings() {
+  hidePairing();
   closeFontPicker();
   settingsEl.hidden = true;
   showNotionHelp(false);
@@ -1484,6 +1598,8 @@ async function openSettings() {
   settingsEl.hidden = false;
   settingsClose.focus();
   const api = window.pywebview && window.pywebview.api;
+  document.getElementById("pair-open-row").hidden = !(api?.phone_pair || api?.finish_pairing);
+  pairOpen.textContent = pairText("Sync phone with PC","手机与电脑同步");
   if (!api || !api.get_settings) return;
   try {
     const settings = await api.get_settings();
@@ -1781,7 +1897,8 @@ document.addEventListener("keydown", (event) => {
     return;
   }
   if (event.key === "Escape" && !settingsEl.hidden) {
-    if (!notionHelp.hidden) closeNotionHelp();
+    if (!pairPage.hidden) backFromPairing();
+    else if (!notionHelp.hidden) closeNotionHelp();
     else if (!fontPicker.hidden) closeFontPicker();
     else closeSettings();
     return;

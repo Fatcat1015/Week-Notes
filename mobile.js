@@ -59,7 +59,8 @@
     get_settings() {
       const language = localStorage.getItem(key+":language") || "en";
       return { language, fontSize:Number(localStorage.getItem(key+":size")) || 16,
-        savePath:language === "zh" ? "仅限本机" : "On this device only" };
+        savePath:notionConnected ? (language === "zh" ? "本机和 Notion" : "This device and Notion") :
+          (language === "zh" ? "仅限本机" : "On this device only") };
     },
     set_language(value) { localStorage.setItem(key+":language",value); labels(); },
     set_font_size(value) { localStorage.setItem(key+":size",value); },
@@ -175,6 +176,22 @@
   });
   init().then(async () => {
     labels();
+    if (location.hash === "#paired") {
+      history.replaceState(null,"",location.pathname);
+      await openSettings();
+      clearTimeout(notionTimer);
+      notionBusy = true;
+      refreshNotionButtons();
+      notionFields.status.textContent = "Loading sync preview…";
+      try {
+        showNotionStatus(await sync.finish_pairing());
+      } finally {
+        notionBusy = false;
+        refreshNotionButtons();
+        if (notionConnected) queueNotion();
+      }
+      return;
+    }
     if (!location.hash.startsWith("#worker=")) return;
     const host = location.hash.slice(8);
     history.replaceState(null,"",location.pathname);
