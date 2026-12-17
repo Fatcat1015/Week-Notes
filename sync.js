@@ -7,21 +7,60 @@ function phoneSync({key, storage, clear, read, persist}) {
   const equal = (a,b) => a === b || (!!a && !!b && fields.every(k => a[k] === b[k]));
   let session, pending;
   try { session = JSON.parse(sessionStorage.getItem(sessionKey)); } catch {}
-  notionFields.parent.placeholder = "https://week-note-sync.…workers.dev";
+  const addressKey = key + ":worker";
+  try { notionFields.parent.value = session?.url || localStorage.getItem(addressKey) || ""; } catch {}
+  notionFields.parent.placeholder = "Paste Worker URL";
+  notionFields.parent.inputMode = "url";
   notionFields.parent.autocapitalize = "none";
+  notionFields.parent.spellcheck = false;
   notionFields.token.autocomplete = "off";
+  notionFields.token.placeholder = "Paste phone key";
+
+  function workerAddress(value) {
+    const input = value.trim();
+    if (!input) throw Error("Worker URL is empty. Paste the address from the PC connection window.");
+    if (!/^(?:https:\/\/)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.workers\.dev(?:\/sync)?\/?$/i.test(input))
+      throw Error("Check the Worker URL. It should end in .workers.dev.");
+    return new URL(/^https:/i.test(input) ? input : "https://"+input);
+  }
+  function checkInputs(address, secret) {
+    const url = workerAddress(address);
+    if (!secret.trim()) throw Error("Phone key is empty. Paste the key from your PC.");
+    if (!/^[a-f0-9]{64}$/i.test(secret.trim())) throw Error("Use the 64-character phone key, never a Notion token.");
+    return {url:url.origin,secret:secret.trim().toLowerCase()};
+  }
+  // Validate before the shared desktop handler clears the password field.
+  notionFields.connect.addEventListener("click", event => {
+    try {
+      checkInputs(notionFields.parent.value,notionFields.token.value);
+    } catch (error) {
+      event.stopImmediatePropagation();
+      notionFields.status.textContent = error.message;
+      (error.message.includes("URL") ? notionFields.parent : notionFields.token).focus();
+    }
+  },true);
 
   function status(message) {
     storage.firstChild.textContent = session ? message : "On this device only";
     return {connected:!!session, message, parent:session?.url};
   }
   async function request(auth, body) {
-    const response = await fetch(auth.url+"/sync", {
-      method:"POST", redirect:"error", credentials:"omit", cache:"no-store",
-      headers:{Authorization:"Bearer "+auth.secret,"Content-Type":"application/json"},
-      body:JSON.stringify(body), signal:AbortSignal.timeout(30000)
-    });
-    const result = await response.json();
+    let response;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(),30000);
+    try {
+      response = await fetch(auth.url+"/sync", {
+        method:"POST", redirect:"error", credentials:"omit", cache:"no-store",
+        headers:{Authorization:"Bearer "+auth.secret,"Content-Type":"application/json"},
+        body:JSON.stringify(body), signal:controller.signal
+      });
+    } catch {
+      throw Error(navigator.onLine === false ? "Offline. Phone edits are saved locally." :
+        "Sync unavailable. Could not reach "+new URL(auth.url).host+". Check the address or try another network.");
+    } finally { clearTimeout(timer); }
+    let result;
+    try { result = await response.json(); }
+    catch { throw Error("Unexpected Worker response (HTTP "+response.status+"). Check the Worker URL."); }
     if (!response.ok) throw Error(result.error || "Service unavailable.");
     return result;
   }
@@ -149,25 +188,20 @@ function phoneSync({key, storage, clear, read, persist}) {
     return {state,pushes,pulls,conflicts};
   }
   function message(error) {
-    return error instanceof TypeError || error.name === "TimeoutError" ?
-      "Sync unavailable. Phone edits are saved locally. Check your connection." : error.message;
+    return error instanceof TypeError ? "Could not process the task data. Phone edits stay local." : error.message;
   }
   async function connect(secret,address) {
     try {
-      const url = new URL(address.trim());
-      if (url.protocol !== "https:" || !url.hostname.endsWith(".workers.dev") ||
-          url.username || url.password || url.port || url.pathname !== "/" || url.search || url.hash)
-        throw Error("Enter your own HTTPS workers.dev address.");
-      if (!/^[a-f0-9]{64}$/.test(secret.trim())) throw Error("Use the 64-character phone key, never a Notion token.");
-      const auth = {url:url.origin,secret:secret.trim()};
+      const auth = checkInputs(address,secret);
       if (!(await saveNow())) throw Error("Save your notes before connecting.");
       const snapshot = read();
       const {state,pushes,pulls,conflicts} = await plan(auth,snapshot);
       if (snapshot.revision !== read().revision) throw Error("Notes changed. Reconnect to review.");
-      if (!confirm("Enable two-way sync with "+url.host+"?\n"+pushes.length+" changes to Notion, "+
+      if (!confirm("Enable two-way sync with "+new URL(auth.url).host+"?\n"+pushes.length+" changes to Notion, "+
         pulls.size+" to this phone, "+conflicts.length+" conflicts to review.\nTasks and deadlines sync automatically during this session. Reminders and order stay local."))
         return status("Connection canceled.");
       auth.source = state.source;
+      localStorage.setItem(addressKey,auth.url);
       sessionStorage.setItem(sessionKey,JSON.stringify(auth));
       session = auth;
       return status("Connected");

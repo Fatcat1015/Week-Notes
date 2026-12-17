@@ -173,5 +173,21 @@
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {
     storage.firstChild.textContent = "Device only. Offline launch unavailable.";
   });
-  init().then(labels);
+  init().then(async () => {
+    labels();
+    if (!location.hash.startsWith("#worker=")) return;
+    const host = location.hash.slice(8);
+    history.replaceState(null,"",location.pathname);
+    if (notionConnected) return;
+    // Only the deployment's own address may be prefilled from a link.
+    // Never take a key from the URL or send one to an arbitrary link target.
+    const url = "https://"+host;
+    const digest = await crypto.subtle.digest("SHA-256",new TextEncoder().encode(url));
+    const pin = Array.from(new Uint8Array(digest), n=>n.toString(16).padStart(2,"0")).join("");
+    if (pin !== "2e303eae1d3982d7c2cc93073934bbab21a1a616b40fae883abb9ca40d851088") return;
+    notionFields.parent.value = url;
+    await openSettings();
+    notionFields.status.textContent = "Worker URL filled. Paste your phone key and tap Connect.";
+    notionFields.token.scrollIntoView({block:"center"});
+  });
 })();
