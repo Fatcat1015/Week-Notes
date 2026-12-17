@@ -184,7 +184,7 @@
     const url = "https://"+host;
     const digest = await crypto.subtle.digest("SHA-256",new TextEncoder().encode(url));
     const pin = Array.from(new Uint8Array(digest), n=>n.toString(16).padStart(2,"0")).join("");
-    if (pin !== "2e303eae1d3982d7c2cc93073934bbab21a1a616b40fae883abb9ca40d851088") return;
+    if (host !== phonePagesHost && pin !== "2e303eae1d3982d7c2cc93073934bbab21a1a616b40fae883abb9ca40d851088") return;
     notionFields.parent.value = url;
     await openSettings();
     notionFields.status.textContent = "Worker URL filled. Paste your phone key and tap Connect.";

@@ -61,12 +61,14 @@ async function check() {
 }
 (async () => {
   const bytes = await crypto.subtle.digest("SHA-256",new TextEncoder().encode("https://"+host));
-  if (!location.hash.startsWith("#worker=") || Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,"0")).join("") !==
-    "2e303eae1d3982d7c2cc93073934bbab21a1a616b40fae883abb9ca40d851088") {
+  const knownPages = host === "week-note-link-fc1015.pages.dev";
+  const knownWorker = Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,"0")).join("") ===
+    "2e303eae1d3982d7c2cc93073934bbab21a1a616b40fae883abb9ca40d851088";
+  if (!location.hash.startsWith("#worker=") || !(knownPages || knownWorker)) {
     get("summary").textContent="Open the complete connection check link.";
     return;
   }
-  get("setup").href="./update.html?v=4"+location.hash;
+  get("setup").href="./update.html?v=5"+location.hash;
   get("setup").hidden=false;
   get("again").onclick=check;
   await check();

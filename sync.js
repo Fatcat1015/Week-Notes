@@ -1,3 +1,6 @@
+// Only this deployment's Pages address is trusted with a phone key.
+const phonePagesHost = "week-note-link-fc1015.pages.dev";
+
 // The browser owns the last accepted task versions. The service owns Notion access.
 // Neither the service address nor the phone key is included in a note export.
 function phoneSync({key, storage, clear, read, persist}) {
@@ -28,9 +31,12 @@ function phoneSync({key, storage, clear, read, persist}) {
   function workerAddress(value) {
     const input = value.trim();
     if (!input) throw Error("Worker URL is empty. Paste the address from the PC connection window.");
-    if (!/^(?:https:\/\/)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.workers\.dev(?:\/sync)?\/?$/i.test(input))
-      throw Error("Check the Worker URL. It should end in .workers.dev.");
-    return new URL(/^https:/i.test(input) ? input : "https://"+input);
+    if (!/^(?:https:\/\/)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(workers|pages)\.dev(?:\/sync)?\/?$/i.test(input))
+      throw Error("Check the Worker URL. Use your workers.dev address or the Week Note Pages link.");
+    const url = new URL(/^https:/i.test(input) ? input : "https://"+input);
+    if (url.hostname.endsWith(".pages.dev") && url.hostname !== phonePagesHost)
+      throw Error("Check the Worker URL. That Pages address is not linked to Week Note.");
+    return url;
   }
   function checkInputs(address, secret) {
     const url = workerAddress(address);
